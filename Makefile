@@ -159,6 +159,24 @@ coverage: ## Generate coverage report
 	mkdir -p coverage
 	$(VENV_DIR)/bin/pytest tests/unit_tests --cov=onnx_converter --cov-report=xml:coverage.xml --cov-report=html:coverage/html --cov-report=term
 
+.PHONY: integration-coverage-gate
+integration-coverage-gate: ## Gate on integration-test coverage (required by lefthook/python.yml)
+	@# Honest floor, not the unit suite's 92% (pyproject.toml [tool.coverage.report]
+	@# fail_under): the integration suite exercises a thin slice of the converter
+	@# surface (CLI roundtrips, parity checks) and several converter-specific cases
+	@# skip via pytest.importorskip when an optional extra isn't installed in this
+	@# venv (torch/tensorflow/skops/fastapi/optimum) — that's expected, not a bug,
+	@# mirroring the omissions already carved out above for the unit gate. Measured
+	@# integration-only coverage is ~30% (tests/integration_tests against
+	@# --cov=onnx_converter); 27 leaves headroom before flagging a real regression
+	@# without fabricating a passing 92% gate these tests were never meant to reach.
+	@# Raise this as integration test coverage improves.
+	PATH="$(VENV_DIR)/bin:$$PATH" $(VENV_DIR)/bin/pytest -q tests/integration_tests \
+		--cov=onnx_converter \
+		--cov-report=term \
+		--cov-report=xml:coverage-integration.xml \
+		--cov-fail-under=27
+
 .PHONY: architecture-check
 architecture-check: ## Run architecture and complexity checks
 	$(VENV_DIR)/bin/python scripts/check_architecture.py
@@ -170,7 +188,7 @@ ci-local: architecture-check lint test-unit coverage ## Approximate default CI c
 
 .PHONY: clean
 clean: ## Remove caches and venv
-	rm -rf $(VENV_DIR) .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov coverage.xml coverage
+	rm -rf $(VENV_DIR) .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov coverage.xml coverage-integration.xml coverage
 	find . -type d -name '__pycache__' -exec rm -r {} +
 	find . -type f -name '*.py[cod]' -delete
 
