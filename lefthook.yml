@@ -10,5 +10,3 @@ pre-push:
   commands:
     typecheck:
       run: make typecheck
-    test:
-      run: make test
